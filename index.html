@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BuroCheck — Demo integrada</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useMemo } = React;
+
+// ---------------------------------------------------------------------------
+// TOKENS
+// ---------------------------------------------------------------------------
+const T = {
+  ink: "#12213A", paper: "#F2EFE6", paperDark: "#E7E1D2",
+  sealRed: "#8C2F39", green: "#1E6E55", amber: "#A6823C", slate: "#5B6270",
+  line: "rgba(18,33,58,0.14)",
+};
+const sans = "'IBM Plex Sans', sans-serif";
+const serif = "'Fraunces', serif";
+const mono = "'IBM Plex Mono', monospace";
+
+// ---------------------------------------------------------------------------
+// ICONOS — SVG inline (sin dependencia de lucide-react/npm)
+// ---------------------------------------------------------------------------
+const Icon = ({ d, size = 16, color = "currentColor", strokeWidth = 2, children }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    {d ? <path d={d} /> : children}
+  </svg>
+);
+const Search = (p) => <Icon {...p}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></Icon>;
+const ShieldCheck = (p) => <Icon {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></Icon>;
+const ShieldAlert = (p) => <Icon {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="M12 8v4"/><path d="M12 16h.01"/></Icon>;
+const ShieldX = (p) => <Icon {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9.5 9.5 5 5"/><path d="m14.5 9.5-5 5"/></Icon>;
+const ChevronRight = (p) => <Icon {...p}><path d="m9 18 6-6-6-6"/></Icon>;
+const XIcon = (p) => <Icon {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Icon>;
+const Building2 = (p) => <Icon {...p}><path d="M6 22V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v18Z"/><path d="M14 9h4a1 1 0 0 1 1 1v12"/><path d="M9 8h1"/><path d="M9 12h1"/><path d="M9 16h1"/></Icon>;
+const AlertTriangle = (p) => <Icon {...p}><path d="m10.29 3.86-8.18 14.14A1 1 0 0 0 3 19.5h18a1 1 0 0 0 .89-1.5L13.71 3.86a1 1 0 0 0-1.72 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></Icon>;
+const TrendingUp = (p) => <Icon {...p}><path d="M3 17 9 11 13 15 21 7"/><path d="M14 7h7v7"/></Icon>;
+const ArrowRight = (p) => <Icon {...p}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></Icon>;
+
+// ---------------------------------------------------------------------------
+// DATA
+// ---------------------------------------------------------------------------
+const PROVEEDORES = [
+  { id: 1, ruc: "20601234561", razon_social: "Constructora Andina del Sur S.A.C.", sector: "Construcción", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 100, tier: "Confiable", veto: false, deuda_coactiva: 0, sanciones_vigentes: 0, adjudicaciones: 14, componentes: { legal: 100, tributario: 100, historial: 100, estructura: 100 } },
+  { id: 2, ruc: "20512345678", razon_social: "Salud Integral Perú E.I.R.L.", sector: "Salud", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 78, tier: "Observado", veto: false, deuda_coactiva: 12400, sanciones_vigentes: 0, adjudicaciones: 6, componentes: { legal: 100, tributario: 80, historial: 82, estructura: 90 } },
+  { id: 3, ruc: "20487654321", razon_social: "Logística y Transportes del Norte S.A.", sector: "Logística", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 55, tier: "Observado", veto: false, deuda_coactiva: 48900, sanciones_vigentes: 1, adjudicaciones: 22, componentes: { legal: 40, tributario: 60, historial: 70, estructura: 65 } },
+  { id: 4, ruc: "20398765432", razon_social: "Equipamiento Educativo Total S.A.C.", sector: "Educación", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 88, tier: "Confiable", veto: false, deuda_coactiva: 0, sanciones_vigentes: 0, adjudicaciones: 31, componentes: { legal: 100, tributario: 100, historial: 91, estructura: 60 } },
+  { id: 5, ruc: "20276543219", razon_social: "Energía y Redes del Pacífico S.R.L.", sector: "Energía", estado_sunat: "NO HABIDO", condicion_sunat: "NO HABIDO", score: 20, tier: "Riesgo alto", veto: true, deuda_coactiva: 210000, sanciones_vigentes: 2, adjudicaciones: 3, componentes: { legal: 0, tributario: 0, historial: 75, estructura: 100 } },
+  { id: 6, ruc: "20165432198", razon_social: "Grupo Modular Ega Perú S.A.C.", sector: "Construcción", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 84, tier: "Confiable", veto: false, deuda_coactiva: 3200, sanciones_vigentes: 0, adjudicaciones: 19, componentes: { legal: 100, tributario: 92, historial: 88, estructura: 70 } },
+  { id: 7, ruc: "20654321987", razon_social: "Consultores en Gasoductos S.A.", sector: "Energía", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 67, tier: "Observado", veto: false, deuda_coactiva: 0, sanciones_vigentes: 1, adjudicaciones: 9, componentes: { legal: 40, tributario: 100, historial: 75, estructura: 55 } },
+  { id: 8, ruc: "20543219876", razon_social: "Tecnología Educativa Roland S.A.C.", sector: "Educación", estado_sunat: "ACTIVO", condicion_sunat: "HABIDO", score: 95, tier: "Confiable", veto: false, deuda_coactiva: 0, sanciones_vigentes: 0, adjudicaciones: 27, componentes: { legal: 100, tributario: 100, historial: 97, estructura: 85 } },
+];
+const SECTORES = ["Todos", ...Array.from(new Set(PROVEEDORES.map(p => p.sector)))];
+
+function tierColor(tier) { if (tier === "Confiable") return T.green; if (tier === "Observado") return T.amber; return T.sealRed; }
+function tierIcon(tier) { if (tier === "Confiable") return ShieldCheck; if (tier === "Observado") return ShieldAlert; return ShieldX; }
+function money(n) { return "S/ " + n.toLocaleString("es-PE"); }
+
+// ---------------------------------------------------------------------------
+// SEAL
+// ---------------------------------------------------------------------------
+function Seal({ size = 34 }) {
+  return (
+    <svg viewBox="0 0 240 240" width={size} height={size}>
+      <defs><path id="rp" d="M 120,30 A 90,90 0 1 1 119.9,30" fill="none" /></defs>
+      <circle cx="120" cy="120" r="112" fill="none" stroke={T.ink} strokeWidth="1.5" strokeDasharray="1.5 6.5" opacity="0.5" />
+      <circle cx="120" cy="120" r="98" fill={T.paper} stroke={T.ink} strokeWidth="2.5" />
+      <circle cx="120" cy="120" r="90" fill="none" stroke={T.amber} strokeWidth="1.25" />
+      <circle cx="120" cy="120" r="62" fill="none" stroke={T.ink} strokeWidth="1.25" />
+      <text fontFamily={mono} fontSize="12.5" fontWeight="600" letterSpacing="3.5" fill={T.ink}>
+        <textPath href="#rp" startOffset="2%">BUROCHECK · TRANSPARENCIA VERIFICADA ·</textPath>
+      </text>
+      <g transform="translate(120,124)">
+        <path d="M0,-46 L40,-30 L40,8 C40,34 22,50 0,58 C-22,50 -40,34 -40,8 L-40,-30 Z" fill={T.ink} />
+        <path d="M-19,2 L-6,17 L21,-14" fill="none" stroke={T.paper} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M-19,2 L-6,17 L21,-14" fill="none" stroke={T.sealRed} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// NAV
+// ---------------------------------------------------------------------------
+function Nav({ view, setView }) {
+  return (
+    <div style={{ position: "sticky", top: 0, zIndex: 40, background: "rgba(242,239,230,0.95)", borderBottom: `1px solid ${T.line}`, backdropFilter: "blur(8px)" }}>
+      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "14px 28px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <Seal size={30} /><span style={{ fontFamily: serif, fontWeight: 600, fontSize: 17, color: T.ink }}>BuroCheck</span>
+        </div>
+        <div style={{ display: "flex", gap: 6, background: T.paperDark, padding: 4, borderRadius: 3, border: `1px solid ${T.line}` }}>
+          {["landing", "panel"].map(v => (
+            <button key={v} onClick={() => setView(v)} style={{
+              padding: "7px 16px", fontSize: 12.5, fontFamily: sans, fontWeight: 600, cursor: "pointer",
+              border: "none", borderRadius: 2, letterSpacing: 0.2,
+              background: view === v ? T.ink : "transparent", color: view === v ? T.paper : T.slate,
+            }}>{v === "landing" ? "Sitio público" : "Panel de verificación"}</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// LANDING
+// ---------------------------------------------------------------------------
+function Landing({ goToPanel }) {
+  return (
+    <div>
+      <section style={{ padding: "72px 28px 56px", borderBottom: `1px solid ${T.line}`, maxWidth: 1180, margin: "0 auto" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1.15fr 0.85fr", gap: 48, alignItems: "center" }}>
+          <div>
+            <div style={{ fontFamily: mono, fontSize: 11.5, letterSpacing: "0.1em", color: T.sealRed, marginBottom: 16, textTransform: "uppercase" }}>
+              RNP · SEACE · SUNAT · CONTRALORÍA — EN UN SOLO REPORTE
+            </div>
+            <h1 style={{ fontFamily: serif, fontSize: 46, lineHeight: 1.06, marginBottom: 20, color: T.ink }}>
+              Demuestra que tu empresa está <span style={{ color: T.sealRed }}>limpia</span><br />antes que te lo pregunten.
+            </h1>
+            <p style={{ color: T.slate, fontSize: 17, maxWidth: 480, marginBottom: 28 }}>
+              BuroCheck consolida antecedentes legales, tributarios y de contrataciones públicas en un Sello Digital verificable.
+            </p>
+            <button onClick={goToPanel} style={{ background: T.sealRed, color: T.paper, border: "none", padding: "14px 26px", fontWeight: 600, fontSize: 14.5, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8 }}>
+              Entrar al panel de verificación <ArrowRight size={16} />
+            </button>
+          </div>
+          <div style={{ background: T.paperDark, border: `1px solid ${T.line}`, padding: 30, textAlign: "center" }}>
+            <Seal size={130} />
+            <div style={{ fontFamily: mono, fontSize: 12, color: T.slate, marginTop: 14 }}>Sello generado en tiempo real por RUC</div>
+          </div>
+        </div>
+      </section>
+
+      <section style={{ maxWidth: 1180, margin: "0 auto", padding: "56px 28px", borderBottom: `1px solid ${T.line}` }}>
+        <div style={{ fontFamily: mono, fontSize: 11, color: T.amber, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 14 }}>Cómo se arma el Sello</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 24 }}>
+          {[["01", "OECE / SEACE", "Adjudicaciones, consorcios y sanciones"], ["02", "SUNAT", "Estado, condición y deuda coactiva"], ["03", "Contraloría / RNP", "Inhabilitaciones vigentes"], ["04", "Motor BuroCheck", "Score 0–100 con regla de veto crítico"]].map(([n, t, d]) => (
+            <div key={n}>
+              <div style={{ fontFamily: mono, fontSize: 11, color: T.amber, marginBottom: 8 }}>{n}</div>
+              <div style={{ fontFamily: serif, fontSize: 16, marginBottom: 6, color: T.ink }}>{t}</div>
+              <div style={{ fontSize: 13, color: T.slate }}>{d}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section style={{ maxWidth: 1180, margin: "0 auto", padding: "48px 28px", textAlign: "center" }}>
+        <button onClick={goToPanel} style={{ background: T.ink, color: T.paper, border: "none", padding: "16px 34px", fontWeight: 600, fontSize: 15, cursor: "pointer" }}>
+          Ver los 8 proveedores ya verificados en la demo →
+        </button>
+      </section>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// PIEZAS del panel
+// ---------------------------------------------------------------------------
+function ScoreRing({ score, tier, size = 60 }) {
+  const color = tierColor(tier);
+  const r = (size - 6) / 2, c = 2 * Math.PI * r, offset = c - (score / 100) * c;
+  return (
+    <div style={{ position: "relative", width: size, height: size }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={T.line} strokeWidth="4" fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth="4" fill="none" strokeDasharray={c} strokeDashoffset={offset} strokeLinecap="round" />
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: mono, fontWeight: 600, fontSize: size * 0.3, color: T.ink }}>{score}</div>
+    </div>
+  );
+}
+function Badge({ children, color }) {
+  return <span style={{ fontFamily: mono, fontSize: 11, fontWeight: 600, color, border: `1px solid ${color}55`, background: `${color}14`, padding: "3px 8px", textTransform: "uppercase" }}>{children}</span>;
+}
+function Bar({ label, value }) {
+  const color = value >= 80 ? T.green : value >= 50 ? T.amber : T.sealRed;
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, marginBottom: 5, color: T.slate }}>
+        <span>{label}</span><span style={{ fontFamily: mono, color: T.ink, fontWeight: 600 }}>{value}</span>
+      </div>
+      <div style={{ height: 6, background: T.line, borderRadius: 3, overflow: "hidden" }}>
+        <div style={{ width: `${value}%`, height: "100%", background: color }} />
+      </div>
+    </div>
+  );
+}
+
+function DetailPanel({ prov, onClose }) {
+  if (!prov) return null;
+  const IconTier = tierIcon(prov.tier);
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(18,33,58,0.45)", zIndex: 100, display: "flex", justifyContent: "flex-end" }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 420, maxWidth: "92vw", background: T.paper, height: "100%", overflowY: "auto", borderLeft: `1px solid ${T.line}`, padding: 28 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 20 }}>
+          <div>
+            <div style={{ fontFamily: mono, fontSize: 12, color: T.slate, marginBottom: 6 }}>RUC {prov.ruc}</div>
+            <h2 style={{ fontFamily: serif, fontSize: 21, color: T.ink }}>{prov.razon_social}</h2>
+          </div>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: T.slate }}><XIcon size={20} /></button>
+        </div>
+
+        {prov.veto && (
+          <div style={{ display: "flex", gap: 8, alignItems: "center", background: `${T.sealRed}14`, border: `1px solid ${T.sealRed}55`, color: T.sealRed, padding: "10px 14px", fontSize: 12.5, marginBottom: 18 }}>
+            <AlertTriangle size={15} /> Veto aplicado: inhabilitación vigente cappea el score a 20 sin importar el resto de vectores.
+          </div>
+        )}
+
+        <div style={{ display: "flex", alignItems: "center", gap: 16, background: T.paperDark, border: `1px solid ${T.line}`, padding: 18, marginBottom: 22 }}>
+          <ScoreRing score={prov.score} tier={prov.tier} size={64} />
+          <div style={{ display: "flex", alignItems: "center", gap: 6, color: tierColor(prov.tier), fontWeight: 600 }}>
+            <IconTier size={16} /> {prov.tier}
+          </div>
+        </div>
+
+        <div style={{ fontFamily: mono, fontSize: 11, color: T.amber, textTransform: "uppercase", marginBottom: 14 }}>Composición del Sello</div>
+        <Bar label="Legal (sanciones/inhabilitaciones)" value={prov.componentes.legal} />
+        <Bar label="Tributario (SUNAT)" value={prov.componentes.tributario} />
+        <Bar label="Historial de ejecución" value={prov.componentes.historial} />
+        <Bar label="Estructura / consorcios" value={prov.componentes.estructura} />
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: T.line, border: `1px solid ${T.line}`, margin: "22px 0" }}>
+          {[["Estado SUNAT", prov.estado_sunat], ["Condición", prov.condicion_sunat], ["Deuda coactiva", money(prov.deuda_coactiva)], ["Adjudicaciones", prov.adjudicaciones]].map(([k, v]) => (
+            <div key={k} style={{ background: T.paper, padding: "12px 14px" }}>
+              <div style={{ fontSize: 11, color: T.slate, marginBottom: 4 }}>{k}</div>
+              <div style={{ fontFamily: mono, fontSize: 13.5, fontWeight: 600 }}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <button style={{ width: "100%", padding: 13, background: T.sealRed, color: T.paper, border: "none", fontWeight: 600, cursor: "pointer" }}>Descargar Sello en PDF</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// PANEL
+// ---------------------------------------------------------------------------
+function Panel() {
+  const [query, setQuery] = useState("");
+  const [sector, setSector] = useState("Todos");
+  const [minScore, setMinScore] = useState(0);
+  const [soloSanciones, setSoloSanciones] = useState(false);
+  const [selected, setSelected] = useState(null);
+
+  const filtered = useMemo(() => {
+    return PROVEEDORES.filter(p => {
+      const q = query.trim().toLowerCase();
+      const mQ = !q || p.razon_social.toLowerCase().includes(q) || p.ruc.includes(q);
+      const mS = sector === "Todos" || p.sector === sector;
+      const mSc = p.score >= minScore;
+      const mSanc = !soloSanciones || p.sanciones_vigentes > 0;
+      return mQ && mS && mSc && mSanc;
+    }).sort((a, b) => b.score - a.score);
+  }, [query, sector, minScore, soloSanciones]);
+
+  const kpis = {
+    total: PROVEEDORES.length,
+    avg: Math.round(PROVEEDORES.reduce((s, p) => s + p.score, 0) / PROVEEDORES.length),
+    confiables: PROVEEDORES.filter(p => p.score >= 80).length,
+    riesgo: PROVEEDORES.filter(p => p.tier === "Riesgo alto").length,
+  };
+
+  return (
+    <div style={{ maxWidth: 1180, margin: "0 auto", padding: "28px 28px 60px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 1, background: T.line, border: `1px solid ${T.line}`, marginBottom: 20 }}>
+        {[["Proveedores verificados", kpis.total, Building2], ["Score promedio", kpis.avg, TrendingUp], ["Confiables (≥80)", kpis.confiables, ShieldCheck], ["Riesgo alto (veto)", kpis.riesgo, AlertTriangle]].map(([label, val, IconK]) => (
+          <div key={label} style={{ background: T.paper, padding: "16px 18px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <div style={{ fontSize: 11.5, color: T.slate, marginBottom: 8 }}>{label}</div><IconK size={14} color={T.amber} />
+            </div>
+            <div style={{ fontFamily: serif, fontSize: 26 }}>{val}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ background: T.paperDark, border: `1px solid ${T.line}`, padding: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, background: T.paper, border: `1px solid ${T.line}`, padding: "8px 12px", flex: "1 1 220px" }}>
+          <Search size={14} color={T.slate} />
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Buscar por RUC o razón social..." style={{ border: "none", outline: "none", background: "transparent", fontSize: 13, width: "100%", fontFamily: mono }} />
+        </div>
+        <select value={sector} onChange={e => setSector(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.paper, padding: "8px 10px", fontSize: 12.5 }}>
+          {SECTORES.map(s => <option key={s}>{s}</option>)}
+        </select>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ fontSize: 12, color: T.slate }}>Score mín: {minScore}</span>
+          <input type="range" min="0" max="100" value={minScore} onChange={e => setMinScore(Number(e.target.value))} style={{ accentColor: T.sealRed }} />
+        </div>
+        <label style={{ display: "flex", gap: 6, fontSize: 12.5, color: T.slate, cursor: "pointer", alignItems: "center" }}>
+          <input type="checkbox" checked={soloSanciones} onChange={e => setSoloSanciones(e.target.checked)} style={{ accentColor: T.sealRed }} /> Solo con sanciones
+        </label>
+      </div>
+
+      <div style={{ border: `1px solid ${T.line}`, borderTop: "none" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "2.2fr 1fr 0.8fr 1fr 1fr 32px", padding: "10px 18px", background: T.ink, color: T.paper, fontSize: 10.5, fontFamily: mono, textTransform: "uppercase" }}>
+          <span>Proveedor</span><span>Sector</span><span>Sello</span><span>Estado</span><span>Deuda coactiva</span><span></span>
+        </div>
+        {filtered.map((p, i) => {
+          const IconTier = tierIcon(p.tier);
+          return (
+            <div key={p.id} onClick={() => setSelected(p)} style={{
+              display: "grid", gridTemplateColumns: "2.2fr 1fr 0.8fr 1fr 1fr 32px", padding: "13px 18px",
+              alignItems: "center", cursor: "pointer", background: i % 2 === 0 ? T.paper : T.paperDark,
+              borderBottom: `1px solid ${T.line}`, fontSize: 13,
+            }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>{p.razon_social}</div>
+                <div style={{ fontFamily: mono, fontSize: 11, color: T.slate }}>{p.ruc}</div>
+              </div>
+              <span style={{ color: T.slate, fontSize: 12.5 }}>{p.sector}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <IconTier size={14} color={tierColor(p.tier)} /><span style={{ fontFamily: mono, fontWeight: 600 }}>{p.score}</span>
+              </div>
+              <Badge color={p.estado_sunat === "ACTIVO" ? T.green : T.sealRed}>{p.estado_sunat}</Badge>
+              <span style={{ fontFamily: mono, fontSize: 12, color: p.deuda_coactiva > 0 ? T.sealRed : T.slate }}>{money(p.deuda_coactiva)}</span>
+              <ChevronRight size={15} color={T.slate} />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ marginTop: 12, fontSize: 11, color: T.slate, fontFamily: mono }}>Mostrando {filtered.length} de {PROVEEDORES.length} · engine.js v1.0.0</div>
+
+      <DetailPanel prov={selected} onClose={() => setSelected(null)} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// APP
+// ---------------------------------------------------------------------------
+function BuroCheckIntegrado() {
+  const [view, setView] = useState("landing");
+  return (
+    <div style={{ minHeight: "100vh", background: T.paper, fontFamily: sans, color: T.ink }}>
+      <Nav view={view} setView={setView} />
+      {view === "landing" ? <Landing goToPanel={() => setView("panel")} /> : <Panel />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<BuroCheckIntegrado />);
+</script>
+</body>
+</html>
